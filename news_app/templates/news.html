@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TengriNews — Новости Казахстана</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+
+<!-- ══ TOPBAR ══ -->
+<div class="topbar">
+    <div class="topbar-inner">
+        <div class="ticker">
+            <span class="ticker-label">Срочно</span>
+            <div class="ticker-text">
+                <span>
+                    {% for post in posts %}{{ post.title }}{% if not forloop.last %} ••• {% endif %}{% endfor %}
+                </span>
+            </div>
+        </div>
+        <div class="topbar-date" id="topbarDate"></div>
+    </div>
+</div>
+
+<!-- ══ HEADER ══ -->
+<header>
+    <div class="header-inner">
+
+        <!-- Logo -->
+        <a class="logo" href="/">
+            <div class="logo-name">Tengri<span>News</span></div>
+            <div class="logo-sub">Новости Казахстана</div>
+        </a>
+
+        <!-- ══ LIVE SEARCH WIDGET (right-top) ══ -->
+        <div class="search-widget" id="searchWidget">
+            <div class="search-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                </svg>
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="Поиск по новостям..."
+                    autocomplete="off"
+                    oninput="handleSearch(this.value)"
+                    onfocus="openDropdown()"
+                >
+                <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Очистить">✕</button>
+            </div>
+            <!-- Dropdown results -->
+            <div class="search-dropdown" id="searchDropdown"></div>
+        </div>
+
+    </div>
+
+    <!-- Nav -->
+    <nav>
+        <div class="nav-inner" id="navLinks">
+            <a class="nav-link active" onclick="filterByCategory('all', this)">Все</a>
+            {% for cat in categories %}
+            <a class="nav-link" onclick="filterByCategory('{{ cat.name|escapejs }}', this)">{{ cat.name }}</a>
+            {% endfor %}
+        </div>
+    </nav>
+</header>
+
+<!-- ══ TOP AD BANNER ══ -->
+<div class="ad-top">
+    {% if ads_top and ads_top.image_url %}
+        {% if ads_top.link %}
+            <a href="{{ ads_top.link }}" target="_blank" rel="noopener sponsored">
+        {% endif %}
+        <img src="{{ ads_top.image_url }}" alt="{{ ads_top.title }}" class="ad-top-img">
+        {% if ads_top.link %}
+            </a>
+        {% endif %}
+    {% else %}
+    <div class="ad-slot ad-h90">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+        </svg>
+        728 × 90 — Место для баннера
+    </div>
+    {% endif %}
+</div>
+
+<!-- ══ MAIN ══ -->
+<div class="main-wrapper">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar-left" id="sidebarLeft">
+
+        <!-- Categories -->
+        <div class="sidebar-block">
+            <div class="sidebar-head">
+                <span class="sidebar-head-bar"></span>Категории
+            </div>
+            <div class="sidebar-cats">
+                <a class="sidebar-cat-link active" onclick="filterByCategory('all', this)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                    Все новости
+                </a>
+                {% for cat in categories %}
+                <a class="sidebar-cat-link" onclick="filterByCategory('{{ cat.name|escapejs }}', this)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    {{ cat.name }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Latest -->
+        <div class="sidebar-block">
+            <div class="sidebar-head">
+                <span class="sidebar-head-bar"></span>Последнее
+            </div>
+            {% for post in posts|slice:":4" %}
+            <div class="popular-item" onclick="openModal({{ post.id }})">
+                <div class="popular-num">{{ forloop.counter }}</div>
+                <div>
+                    <div class="popular-title">{{ post.title }}</div>
+                    <div class="popular-time">{{ post.createtime|date:"d M Y, H:i" }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+    </aside>
+
+    <!-- CENTER: news feed -->
+    <div>
+        <div class="section-head">
+            <h2 id="sectionTitle">Последние новости</h2>
+            <a href="#" class="see-all">Все новости →</a>
+        </div>
+
+        <!-- Category pills -->
+        <div class="cat-filter" id="catFilter">
+            <button class="cat-btn active" onclick="filterByCategory('all', this)">Все</button>
+            {% for cat in categories %}
+            <button class="cat-btn" onclick="filterByCategory('{{ cat.name|escapejs }}', this)">{{ cat.name }}</button>
+            {% endfor %}
+        </div>
+
+        <!-- News cards injected by JS -->
+        <div class="news-grid" id="newsGrid"></div>
+
+        <div class="load-more-wrap">
+            <button class="load-more-btn" id="loadMoreBtn" onclick="loadMore()">Загрузить ещё</button>
+        </div>
+    </div>
+
+    <!-- RIGHT: sidebar -->
+    <aside class="sidebar">
+
+        <!-- AD 300×250 -->
+        <div class="sidebar-block">
+            <div class="sidebar-head"><span class="sidebar-head-bar"></span>Реклама</div>
+            {% if ads_sidebar_top and ads_sidebar_top.image_url %}
+            <a href="{% if ads_sidebar_top.link %}{{ads_sidebar_top.link}}{% endif %}" target="_blank" rel="noopener sponsored" style="display:block">
+                <img src="{{ads_sidebar_top.image_url}}" alt="{{ads_sidebar_top.title}}" style="width:100%;display:block;border-radius:0 0 6px 6px;object-fit:cover">
+            </a>
+            {% else %}
+            <div style="padding:12px;">
+                <div class="ad-slot ad-250">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+                    </svg>
+                    Место для рекламы
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Popular -->
+        <div class="sidebar-block">
+            <div class="sidebar-head">
+                <span class="sidebar-head-bar"></span>Популярное
+            </div>
+            <div id="popularList">
+                {% for post in posts|slice:":4" %}
+                <div class="popular-item" onclick="openModal({{ post.id }})">
+                    {% if post.image_url %}
+                    <img src="{{ post.image_url }}" alt="{{ post.title }}" class="popular-thumb" width="72" height="72">
+                    {% else %}
+                    <div class="popular-num">{{ forloop.counter }}</div>
+                    {% endif %}
+                    <div>
+                        <div class="popular-title">{{ post.title }}</div>
+                        <div class="popular-time">{{ post.createtime|date:"d M Y, H:i" }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- AD 300×200 -->
+        <div class="sidebar-block">
+            <div class="sidebar-head"><span class="sidebar-head-bar"></span>Реклама</div>
+            {% if ads_sidebar_bottom and ads_sidebar_bottom.image_url %}
+            <a href="{% if ads_sidebar_bottom.link %}{{ads_sidebar_bottom.link}}{% endif %}" target="_blank" rel="noopener sponsored" style="display:block">
+                <img src="{{ads_sidebar_bottom.image_url}}" alt="{{ads_sidebar_bottom.title}}" style="width:100%;display:block;border-radius:0 0 6px 6px;object-fit:cover">
+            </a>
+            {% else %}
+            <div style="padding:12px;">
+                <div class="ad-slot ad-200">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+                    </svg>
+                    Место для рекламы
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Weather -->
+        <div class="sidebar-block">
+            <div class="sidebar-head"><span class="sidebar-head-bar"></span>Погода — Алматы</div>
+            <div class="weather-widget">
+                <div class="weather-temp">+8°</div>
+                <div class="weather-desc">Переменная облачность</div>
+                <div class="weather-days">
+                    <div class="weather-day"><div class="day-name">Пн</div><div>☁️</div><div class="day-temp">+6°</div></div>
+                    <div class="weather-day"><div class="day-name">Вт</div><div>🌤</div><div class="day-temp">+10°</div></div>
+                    <div class="weather-day"><div class="day-name">Ср</div><div>🌧</div><div class="day-temp">+4°</div></div>
+                    <div class="weather-day"><div class="day-name">Чт</div><div>⛅</div><div class="day-temp">+8°</div></div>
+                    <div class="weather-day"><div class="day-name">Пт</div><div>☀️</div><div class="day-temp">+12°</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exchange rates -->
+        <div class="sidebar-block">
+            <div class="sidebar-head"><span class="sidebar-head-bar"></span>Курс валют</div>
+            <div class="exchange-item"><span class="exchange-name">USD/KZT</span><span class="exchange-val">510.45</span><span class="up">▲ 0.12%</span></div>
+            <div class="exchange-item"><span class="exchange-name">EUR/KZT</span><span class="exchange-val">552.30</span><span class="down">▼ 0.08%</span></div>
+            <div class="exchange-item"><span class="exchange-name">RUB/KZT</span><span class="exchange-val">5.61</span><span class="up">▲ 0.22%</span></div>
+            <div class="exchange-item"><span class="exchange-name">CNY/KZT</span><span class="exchange-val">70.18</span><span class="down">▼ 0.05%</span></div>
+        </div>
+
+    </aside>
+</div>
+
+<!-- ══ MODAL ══ -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+    <div class="modal">
+        <div class="modal-header">
+            <span class="modal-badge" id="modalCat"></span>
+            <div class="modal-title"  id="modalTitle"></div>
+            <div class="modal-meta"   id="modalMeta"></div>
+            <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <img id="modalImage" src="" alt="" class="modal-img" style="display:none">
+            <div class="modal-content" id="modalContent"></div>
+            <!-- Реклама внутри статьи -->
+            <div class="modal-ad">
+                <div class="ad-slot ad-h120">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+                    </svg>
+                    Реклама в статье
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scroll to top -->
+<button class="scroll-top" id="scrollTopBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<!-- ══ FOOTER ══ -->
+<footer>
+    <div class="footer-inner">
+        <div class="footer-brand">
+            <div style="font-family:'Playfair Display',serif;font-size:22px;color:#fff">
+                Tengri<span style="color:var(--red)">News</span>
+            </div>
+            <p>Ведущее новостное издание Казахстана. Актуальные новости политики, экономики, спорта и культуры.</p>
+        </div>
+        <div class="footer-col">
+            <h4>Разделы</h4>
+            {% for cat in categories %}
+            <a href="#">{{ cat.name }}</a>
+            {% endfor %}
+        </div>
+        <div class="footer-col">
+            <h4>О нас</h4>
+            <a href="#">Редакция</a>
+            <a href="#">Реклама</a>
+            <a href="#">Контакты</a>
+        </div>
+        <div class="footer-col">
+            <h4>Соц. сети</h4>
+            <a href="#">Telegram</a>
+            <a href="#">Instagram</a>
+            <a href="#">YouTube</a>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <span>© 2025 TengriNews. Все права защищены.</span>
+        <span>16+</span>
+    </div>
+</footer>
+
+<!-- ══ DJANGO DATA → JS ══ -->
+<script>
+const POSTS = [
+    {% for post in posts %}
+    {
+        id: {{ post.id }},
+        title: "{{ post.title|escapejs }}",
+        category: "{{ post.Category.name|escapejs }}",
+        content: "{{ post.content|escapejs }}",
+        createtime: "{{ post.createtime|date:'d M Y, H:i' }}",
+        image_url: "{{ post.image_url|escapejs }}"
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+</script>
+
+<script>
+/* ══════════════════════════════════════
+   TengriNews — main.js (inline)
+══════════════════════════════════════ */
+
+// STATE
+let filteredPosts = [...POSTS];
+let visibleCount  = 10;
+let activeCategory = 'all';
+
+// ── INIT ──
+document.addEventListener('DOMContentLoaded', () => {
+    setDate();
+    renderPosts();
+});
+
+// ── DATE ──
+function setDate() {
+    const m = ['января','февраля','марта','апреля','мая','июня',
+                'июля','августа','сентября','октября','ноября','декабря'];
+    const d = new Date();
+    document.getElementById('topbarDate').textContent =
+        `${d.getDate()} ${m[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/* ══════════════════════════════════════
+   LIVE SEARCH WIDGET
+══════════════════════════════════════ */
+let searchTimer = null;
+
+function handleSearch(val) {
+    const clearBtn = document.getElementById('searchClear');
+    clearBtn.classList.toggle('visible', val.length > 0);
+
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+        if (val.trim().length === 0) {
+            closeDropdown();
+        } else {
+            renderDropdown(val.trim());
+        }
+    }, 180);
+}
+
+function openDropdown() {
+    const q = document.getElementById('searchInput').value.trim();
+    if (q.length > 0) renderDropdown(q);
+}
+
+function closeDropdown() {
+    document.getElementById('searchDropdown').classList.remove('open');
+    document.getElementById('searchDropdown').innerHTML = '';
+}
+
+function clearSearch() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchClear').classList.remove('visible');
+    closeDropdown();
+    applyFilters();
+}
+
+function renderDropdown(query) {
+    const dd = document.getElementById('searchDropdown');
+    const q  = query.toLowerCase();
+
+    const results = POSTS.filter(p =>
+        p.title.toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+    ).slice(0, 7);
+
+    if (results.length === 0) {
+        dd.innerHTML = `<div class="search-no-results">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5" style="display:block;margin:0 auto 8px">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            Ничего не найдено по «${esc(query)}»
+        </div>`;
+        dd.classList.add('open');
+        return;
+    }
+
+    const re = new RegExp(`(${escRegex(query)})`, 'gi');
+
+    dd.innerHTML = results.map(p => `
+        <div class="search-result-item" onclick="openModal(${p.id}); closeDropdown();">
+            <span class="search-result-cat">${esc(p.category)}</span>
+            <div>
+                <div class="search-result-title">${esc(p.title).replace(re, '<mark>$1</mark>')}</div>
+                <div class="search-result-time">${esc(p.createtime)}</div>
+            </div>
+        </div>
+    `).join('') + `
+        <div class="search-footer">
+            Найдено: <strong>${results.length}</strong>
+            ${results.length === 7 ? '(показаны первые 7)' : ''}
+        </div>`;
+
+    dd.classList.add('open');
+}
+
+document.addEventListener('click', e => {
+    const w = document.getElementById('searchWidget');
+    if (!w.contains(e.target)) closeDropdown();
+});
+
+/* ══════════════════════════════════════
+   CATEGORY FILTER
+══════════════════════════════════════ */
+function filterByCategory(cat, el) {
+    activeCategory = cat;
+
+    document.querySelectorAll('.nav-link, .cat-btn, .sidebar-cat-link').forEach(b => b.classList.remove('active'));
+    if (el) el.classList.add('active');
+
+    // sync all buttons
+    const allNavs = document.querySelectorAll('.nav-link');
+    const allBtns = document.querySelectorAll('.cat-btn');
+    const allSide = document.querySelectorAll('.sidebar-cat-link');
+    if (cat === 'all') {
+        allNavs[0]?.classList.add('active');
+        allBtns[0]?.classList.add('active');
+        allSide[0]?.classList.add('active');
+    } else {
+        allNavs.forEach(n => { if (n.textContent.trim() === cat) n.classList.add('active'); });
+        allBtns.forEach(b => { if (b.textContent.trim() === cat) b.classList.add('active'); });
+        allSide.forEach(s => { if (s.textContent.trim() === cat) s.classList.add('active'); });
+    }
+
+    applyFilters();
+}
+
+function applyFilters() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    filteredPosts = POSTS.filter(p => {
+        const matchCat    = activeCategory === 'all' || p.category === activeCategory;
+        const matchSearch = !q || p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q);
+        return matchCat && matchSearch;
+    });
+    visibleCount = 10;
+    document.getElementById('sectionTitle').textContent =
+        activeCategory === 'all' ? 'Последние новости' : activeCategory;
+    renderPosts();
+}
+
+/* ══════════════════════════════════════
+   RENDER NEWS CARDS
+══════════════════════════════════════ */
+function renderPosts() {
+    const grid  = document.getElementById('newsGrid');
+    const toShow = filteredPosts.slice(0, visibleCount);
+    grid.innerHTML = '';
+
+    if (toShow.length === 0) {
+        grid.innerHTML = `<div class="no-posts">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg><br>Ничего не найдено
+        </div>`;
+        document.getElementById('loadMoreBtn').style.display = 'none';
+        return;
+    }
+
+    toShow.forEach((p, i) => {
+        if (i === 6) {
+            const ad = document.createElement('div');
+            ad.className = 'ad-infeed';
+            ad.innerHTML = `
+                <div class="ad-slot ad-h90">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+                    </svg>
+                    Нативная реклама · 728 × 90
+                </div>`;
+            grid.appendChild(ad);
+        }
+
+        const isFeatured = i === 0;
+        // Если после featured карточки нечётное кол-во — последняя одна в строке
+        // Последняя карточка одна в строке если всего постов чётное число
+        // (1 featured + нечётное кол-во обычных = последняя одна)
+        const isLastOdd = !isFeatured && i === toShow.length - 1 && toShow.length % 2 === 1;
+        const card = document.createElement('div');
+        card.className = `news-card${isLastOdd ? ' last-odd' : ''}`;
+        card.style.animationDelay = `${(i % 10) * 0.04}s`;
+        card.onclick = () => openModal(p);
+
+        // Все карточки одинаковые
+        card.innerHTML = `
+            ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.title)}" class="card-img">` : ''}
+            <div class="card-inner">
+                <span class="card-cat-badge">${esc(p.category)}</span>
+                <div class="card-title">${esc(p.title)}</div>
+                <div class="card-excerpt">${esc(p.content)}</div>
+                <div class="card-meta">
+                    <div class="card-meta-left">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        ${esc(p.createtime)}
+                    </div>
+                    <span class="card-arrow">→</span>
+                </div>
+            </div>`;
+        grid.appendChild(card);
+    });
+
+    document.getElementById('loadMoreBtn').style.display =
+        filteredPosts.length > visibleCount ? 'inline-block' : 'none';
+}
+
+function loadMore() {
+    visibleCount += 8;
+    renderPosts();
+}
+
+/* ══════════════════════════════════════
+   MODAL
+══════════════════════════════════════ */
+function openModal(post) {
+    const p = (typeof post === 'object') ? post : POSTS.find(x => x.id === post);
+    if (!p) return;
+    document.getElementById('modalCat').textContent     = p.category;
+    document.getElementById('modalTitle').textContent   = p.title;
+    document.getElementById('modalMeta').textContent    = p.createtime;
+    document.getElementById('modalContent').textContent = p.content;
+    const imgEl = document.getElementById('modalImage');
+    if (p.image_url) {
+        imgEl.src = p.image_url;
+        imgEl.style.display = 'block';
+    } else {
+        imgEl.style.display = 'none';
+    }
+    document.getElementById('modalOverlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+function closeModalOutside(e) {
+    if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+/* ══════════════════════════════════════
+   SCROLL TOP
+══════════════════════════════════════ */
+window.addEventListener('scroll', () => {
+    document.getElementById('scrollTopBtn')
+        .classList.toggle('visible', window.scrollY > 400);
+});
+
+/* ══════════════════════════════════════
+   UTILS
+══════════════════════════════════════ */
+function esc(s) {
+    return String(s || '')
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escRegex(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+</script>
+</body>
+</html>
